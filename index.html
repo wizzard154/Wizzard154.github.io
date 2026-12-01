@@ -2,386 +2,738 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Murmel-Puzzle</title>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #111827;
-      --panel: #1f2937;
-      --cell: #374151;
-      --marble: #f0b84b;
-      --text: #f9fafb;
-      --muted: #9ca3af;
-      --accent: #60a5fa;
-    }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Murmel-Puzzle</title>
 
-    * { box-sizing: border-box; }
+<style>
+:root {
+  --bg: #111827;
+  --panel: #1f2937;
+  --cell: #374151;
+  --marble: #f0b84b;
+  --text: #f9fafb;
+  --muted: #9ca3af;
+  --accent: #60a5fa;
+}
 
-    body {
-      margin: 0;
-      min-height: 100vh;
-      padding: 28px 16px 40px;
-      background: radial-gradient(ellipse at top, #263449 0%, var(--bg) 62%);
-      color: var(--text);
-      font-family: system-ui, sans-serif;
-    }
+* {
+  box-sizing: border-box;
+}
 
-    main { width: min(100%, 900px); margin: 0 auto; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  background: radial-gradient(ellipse at top, #263449, var(--bg) 75%);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+  padding: 12px;
+}
 
-    header { text-align: center; margin-bottom: 24px; }
-    h1 { margin: 0 0 8px; font-size: clamp(1.8rem, 5vw, 2.6rem); }
-    header p { margin: 0; color: var(--muted); }
+main {
+  width: 100%;
+  max-width: 950px;
+  margin: auto;
+}
 
-    .boards {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 22px;
-      align-items: start;
-    }
+h1 {
+  text-align: center;
+  font-size: clamp(1.5rem, 4vw, 2.3rem);
+  margin: 5px 0;
+}
 
-    .board-card {
-      background: rgba(31, 41, 55, .94);
-      border: 1px solid #465366;
-      border-radius: 18px;
-      padding: 18px;
-      box-shadow: 0 12px 30px rgba(0,0,0,.2);
-    }
+p {
+  color: var(--muted);
+  text-align: center;
+  margin: 5px 0 15px;
+}
 
-    .board-card h2 { margin: 0 0 5px; font-size: 1.15rem; }
-    .subtitle { color: var(--muted); font-size: .88rem; margin-bottom: 15px; }
+.hidden {
+  display: none !important;
+}
 
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(9, minmax(0, 1fr));
-      gap: 4px;
-      width: 100%;
-      aspect-ratio: 1;
-    }
+/* HOME */
 
-    .cell {
-      min-width: 0;
-      min-height: 0;
-      padding: 0;
-      border: 1px solid #4b5563;
-      border-radius: 6px;
-      background: var(--cell);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      touch-action: manipulation;
-      transition: background .12s ease, transform .12s ease;
-    }
+#home {
+  min-height: calc(100svh - 24px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
 
-    .cell:hover { background: #4b5563; }
-    .cell:active { transform: scale(.94); }
-    .cell:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
+.home-title {
+  text-align: center;
+}
 
-    .marble {
-      width: 68%;
-      height: 68%;
-      border-radius: 50%;
-      background: radial-gradient(
-        circle at 32% 27%,
-        #fff0bd 0%,
-        #f5ca70 22%,
-        var(--marble) 56%,
-        #b7791f 100%
-      );
-      border: 1px solid #ffdc8a;
-      box-shadow: inset -2px -3px 5px rgba(93,52,4,.3),
-                  0 2px 4px rgba(0,0,0,.35);
-      pointer-events: none;
-    }
+.home-title h1 {
+  font-size: clamp(2rem, 7vw, 3rem);
+}
 
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
-      margin: 22px 0 12px;
-    }
+.size-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: min(100%, 430px);
+}
 
-    button.action {
-      border: 0;
-      border-radius: 10px;
-      padding: 11px 18px;
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
-      background: var(--accent);
-      color: #102033;
-    }
+.size-button {
+  background: var(--panel);
+  border: 2px solid #465366;
+  border-radius: 16px;
+  color: white;
+  padding: 22px 10px;
+  cursor: pointer;
+  font-size: 1.15rem;
+  font-weight: bold;
+  transition: .15s;
+}
 
-    button.action.secondary {
-      background: #4b5563;
-      color: var(--text);
-    }
+.size-button:hover {
+  border-color: var(--accent);
+  background: #29394e;
+}
 
-    .status {
-      min-height: 1.5em;
-      text-align: center;
-      color: var(--muted);
-      font-size: .92rem;
-    }
+.size-button span {
+  display: block;
+  font-size: .8rem;
+  color: var(--muted);
+  font-weight: normal;
+  margin-top: 5px;
+}
 
-    .hidden { display: none !important; }
+/* SPIELFELD */
 
-    .legend {
-      text-align: center;
-      color: var(--muted);
-      font-size: .85rem;
-      margin-top: 16px;
-    }
+.panel {
+  background: var(--panel);
+  border: 1px solid #465366;
+  border-radius: 16px;
+  padding: 12px;
+  min-width: 0;
+}
 
-    @media (max-width: 620px) {
-      body { padding: 20px 10px 32px; }
-      .boards { grid-template-columns: 1fr; gap: 16px; }
-      .board-card { padding: 14px; }
-      .grid { gap: 3px; }
-    }
-  </style>
+.board-heading {
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.board-heading h2 {
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.board-heading small {
+  color: var(--muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--size), minmax(0, 1fr));
+  gap: 4px;
+  width: min(100%, 560px, calc(100svh - 260px));
+  aspect-ratio: 1;
+  margin: auto;
+}
+
+.cell {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid #566273;
+  border-radius: 5px;
+  background: var(--cell);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cell:hover {
+  background: #536174;
+}
+
+.cell:active {
+  transform: scale(.94);
+}
+
+.cell:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.marble {
+  width: 70%;
+  height: 70%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 27%,
+    #fff0bd,
+    #f5ca70 25%,
+    var(--marble) 60%,
+    #b7791f
+  );
+  border: 1px solid #ffdc8a;
+  box-shadow:
+    inset -2px -3px 5px rgba(93,52,4,.3),
+    0 2px 4px rgba(0,0,0,.35);
+  pointer-events: none;
+}
+
+/* BUTTONS */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 14px 0 5px;
+}
+
+.action {
+  background: var(--accent);
+  color: #102033;
+  border: 0;
+  border-radius: 9px;
+  padding: 10px 15px;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.secondary {
+  background: #4b5563;
+  color: white;
+}
+
+.status {
+  text-align: center;
+  color: var(--muted);
+  font-size: .85rem;
+  margin-top: 8px;
+}
+
+/* ERGEBNISSE */
+
+#results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.result-panel {
+  padding: 9px;
+}
+
+.result-panel .grid {
+  width: min(100%, calc(100svh - 190px));
+}
+
+.result-panel .board-heading h2 {
+  font-size: clamp(.85rem, 2.5vw, 1.15rem);
+}
+
+.result-panel .board-heading small {
+  font-size: clamp(.65rem, 2vw, .8rem);
+}
+
+#results .controls {
+  grid-column: 1 / -1;
+}
+
+.footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: .75rem;
+  margin-top: 12px;
+}
+
+/* KLEINE BILDSCHIRME */
+
+@media (max-width: 500px) {
+  body {
+    padding: 8px;
+  }
+
+  .grid {
+    gap: 3px;
+  }
+
+  .panel {
+    padding: 8px;
+  }
+
+  .size-button {
+    padding: 18px 8px;
+  }
+
+  .action {
+    padding: 9px 11px;
+    font-size: .85rem;
+  }
+}
+</style>
 </head>
+
 <body>
-  <main>
-    <header>
-      <h1>Murmel-Puzzle</h1>
-      <p>Setze die Murmeln und vergleiche LU und UL.</p>
-    </header>
+<main>
 
-    <section id="editor" class="board-card">
-      <h2>Ausgangssituation</h2>
-      <div class="subtitle">
-        Klicke auf ein Feld, um eine Murmel hinzuzufügen
-        oder zu entfernen.
-      </div>
+<!-- HOME-BILDSCHIRM -->
 
-      <div id="startGrid" class="grid"></div>
+<section id="home">
 
-      <div class="controls">
-        <button id="solveButton" class="action">
-          OK – Berechnen
-        </button>
-        <button id="resetButton" class="action secondary">
-          Startposition wiederherstellen
-        </button>
-        <button id="clearButton" class="action secondary">
-          Alle löschen
-        </button>
-      </div>
+  <div class="home-title">
+    <h1>🔵 Murmel-Puzzle</h1>
+    <p>Wähle deine Spielfeldgröße</p>
+  </div>
 
-      <div id="startStatus" class="status"></div>
-    </section>
+  <div class="size-options">
 
-    <section id="results" class="boards hidden">
-      <article class="board-card">
-        <h2>Linkes Spielfeld: LU</h2>
-        <div class="subtitle">Erst links, dann nach unten.</div>
-        <div id="leftGrid" class="grid"></div>
-      </article>
+    <button class="size-button" onclick="startGame(3)">
+      3 × 3
+      <span>Leeres Spielfeld</span>
+    </button>
 
-      <article class="board-card">
-        <h2>Rechtes Spielfeld: UL</h2>
-        <div class="subtitle">Erst nach unten, dann links.</div>
-        <div id="rightGrid" class="grid"></div>
-      </article>
+    <button class="size-button" onclick="startGame(5)">
+      5 × 5
+      <span>Leeres Spielfeld</span>
+    </button>
 
-      <div class="controls" style="grid-column: 1 / -1;">
-        <button id="backButton" class="action">
-          Zurück zum Start
-        </button>
-      </div>
-    </section>
+    <button class="size-button" onclick="startGame(7)">
+      7 × 7
+      <span>Leeres Spielfeld</span>
+    </button>
 
-    <div class="legend">
-      9 × 9 Felder · Murmeln rutschen bis zum Rand
-      oder bis zu einer anderen Murmel.
+    <button class="size-button" onclick="startGame(9)">
+      9 × 9
+      <span>Mit Startmurmeln</span>
+    </button>
+
+  </div>
+
+</section>
+
+
+<!-- EDITOR -->
+
+<section id="editor" class="hidden">
+
+  <h1 id="editorTitle">Ausgangssituation</h1>
+  <p>Klicke auf ein Feld, um eine Murmel hinzuzufügen oder zu entfernen.</p>
+
+  <div class="panel">
+
+    <div id="startGrid" class="grid"></div>
+
+    <div class="controls">
+
+      <button class="action" onclick="showResults()">
+        OK – Berechnen
+      </button>
+
+      <button class="action secondary" onclick="resetBoard()">
+        Zurücksetzen
+      </button>
+
+      <button class="action secondary" onclick="goHome()">
+        Home
+      </button>
+
     </div>
-  </main>
 
-  <script>
-    const SIZE = 9;
+    <div id="status" class="status"></div>
 
-    // Startpositionen: [Zeile, Spalte]
-    const INITIAL_POSITIONS = [
-      [9, 1],
-      [1, 9],
-      [5, 5],
-      [6, 2],
-      [3, 3],
-      [8, 4],
-      [7, 7],
-      [4, 8],
-      [2, 6]
-    ];
+  </div>
 
-    let board = createEmptyBoard();
+</section>
 
-    function createEmptyBoard() {
-      return Array.from(
-        { length: SIZE },
-        () => Array(SIZE).fill(false)
-      );
+
+<!-- ERGEBNISSE -->
+
+<section id="results" class="hidden">
+
+  <div class="panel result-panel">
+
+    <div class="board-heading">
+      <h2>Links: LU</h2>
+      <small>Erst links, dann unten</small>
+    </div>
+
+    <div id="leftGrid" class="grid"></div>
+
+  </div>
+
+
+  <div class="panel result-panel">
+
+    <div class="board-heading">
+      <h2>Rechts: UL</h2>
+      <small>Erst unten, dann links</small>
+    </div>
+
+    <div id="rightGrid" class="grid"></div>
+
+  </div>
+
+  <div class="controls">
+
+    <button class="action" onclick="backToEditor()">
+      Zurück zum Start
+    </button>
+
+    <button class="action secondary" onclick="goHome()">
+      Home
+    </button>
+
+  </div>
+
+</section>
+
+<div class="footer">
+  Murmel-Puzzle · LU gegen UL
+</div>
+
+</main>
+
+
+<script>
+
+// =====================================
+// GRUNDEINSTELLUNGEN
+// =====================================
+
+let SIZE = 9;
+let board = [];
+
+const INITIAL_POSITIONS = [
+  [9,1],
+  [1,9],
+  [5,5],
+  [6,2],
+  [3,3],
+  [8,4],
+  [7,7],
+  [4,8],
+  [2,6]
+];
+
+
+// =====================================
+// SPIEL STARTEN
+// =====================================
+
+function startGame(size) {
+
+  SIZE = size;
+
+  board = createEmptyBoard();
+
+  // Nur beim 9x9-Feld werden Startmurmeln gesetzt.
+  if (size === 9) {
+
+    for (const [row, col] of INITIAL_POSITIONS) {
+      board[row - 1][col - 1] = true;
     }
 
-    function loadInitialBoard() {
-      board = createEmptyBoard();
+  }
 
-      for (const [row, col] of INITIAL_POSITIONS) {
-        board[row - 1][col - 1] = true;
+  document.getElementById("home").classList.add("hidden");
+  document.getElementById("results").classList.add("hidden");
+  document.getElementById("editor").classList.remove("hidden");
+
+  document.getElementById("editorTitle").textContent =
+    `Ausgangssituation ${SIZE} × ${SIZE}`;
+
+  renderGrid("startGrid", board, true);
+  updateStatus();
+
+}
+
+
+// =====================================
+// SPIELBRETT ERSTELLEN
+// =====================================
+
+function createEmptyBoard() {
+
+  return Array.from(
+    {length: SIZE},
+    () => Array(SIZE).fill(false)
+  );
+
+}
+
+
+function cloneBoard(source) {
+
+  return source.map(row => [...row]);
+
+}
+
+
+// =====================================
+// SPIELBRETT ANZEIGEN
+// =====================================
+
+function renderGrid(elementId, currentBoard, editable = false) {
+
+  const container = document.getElementById(elementId);
+
+  container.replaceChildren();
+
+  container.style.setProperty("--size", SIZE);
+
+  for (let row = 0; row < SIZE; row++) {
+
+    for (let col = 0; col < SIZE; col++) {
+
+      const cell = document.createElement("button");
+
+      cell.type = "button";
+      cell.className = "cell";
+
+      cell.setAttribute(
+        "aria-label",
+        `Zeile ${row + 1}, Spalte ${col + 1}`
+      );
+
+      if (currentBoard[row][col]) {
+
+        const marble = document.createElement("span");
+
+        marble.className = "marble";
+
+        cell.appendChild(marble);
+
       }
 
-      renderGrid("startGrid", board, true);
-      updateStartStatus();
+      if (editable) {
+
+        cell.addEventListener("click", () => {
+
+          board[row][col] = !board[row][col];
+
+          renderGrid("startGrid", board, true);
+
+          updateStatus();
+
+        });
+
+      } else {
+
+        cell.disabled = true;
+
+      }
+
+      container.appendChild(cell);
+
     }
 
-    function cloneBoard(source) {
-      return source.map(row => [...row]);
+  }
+
+}
+
+
+// =====================================
+// MURMELN ZÄHLEN
+// =====================================
+
+function countMarbles(currentBoard) {
+
+  return currentBoard.reduce(
+    (sum, row) => sum + row.filter(Boolean).length,
+    0
+  );
+
+}
+
+
+function updateStatus() {
+
+  const count = countMarbles(board);
+
+  document.getElementById("status").textContent =
+    `${count} Murmel${count === 1 ? "" : "n"} auf dem Spielfeld.`;
+
+}
+
+
+// =====================================
+// BEWEGUNG
+// =====================================
+
+// L = links
+// D = nach unten
+// U = nach oben
+// R = rechts
+//
+// Alle Murmeln einer Zeile oder Spalte
+// rutschen gemeinsam in die Zielrichtung.
+
+function tilt(source, direction) {
+
+  const result = createEmptyBoard();
+
+  // LINKS ODER RECHTS
+
+  if (direction === "L" || direction === "R") {
+
+    for (let row = 0; row < SIZE; row++) {
+
+      const amount = source[row].filter(Boolean).length;
+
+      if (direction === "L") {
+
+        for (let col = 0; col < amount; col++) {
+          result[row][col] = true;
+        }
+
+      } else {
+
+        for (let col = SIZE - amount; col < SIZE; col++) {
+          result[row][col] = true;
+        }
+
+      }
+
     }
 
-    function renderGrid(elementId, currentBoard, editable = false) {
-      const container = document.getElementById(elementId);
-      container.replaceChildren();
+  }
+
+
+  // OBEN ODER UNTEN
+
+  if (direction === "U" || direction === "D") {
+
+    for (let col = 0; col < SIZE; col++) {
+
+      let amount = 0;
 
       for (let row = 0; row < SIZE; row++) {
-        for (let col = 0; col < SIZE; col++) {
-          const cell = document.createElement("button");
 
-          cell.type = "button";
-          cell.className = "cell";
-
-          cell.setAttribute(
-            "aria-label",
-            `Zeile ${row + 1}, Spalte ${col + 1}`
-          );
-
-          if (currentBoard[row][col]) {
-            const marble = document.createElement("span");
-            marble.className = "marble";
-            cell.appendChild(marble);
-          }
-
-          if (editable) {
-            cell.addEventListener("click", () => {
-              board[row][col] = !board[row][col];
-
-              renderGrid("startGrid", board, true);
-              updateStartStatus();
-            });
-          } else {
-            cell.disabled = true;
-            cell.style.cursor = "default";
-          }
-
-          container.appendChild(cell);
+        if (source[row][col]) {
+          amount++;
         }
+
       }
-    }
 
-    function countMarbles(currentBoard) {
-      return currentBoard.reduce(
-        (sum, row) => sum + row.filter(Boolean).length,
-        0
-      );
-    }
+      if (direction === "U") {
 
-    function updateStartStatus() {
-      const count = countMarbles(board);
-
-      document.getElementById("startStatus").textContent =
-        `${count} Murmel${count === 1 ? "" : "n"} auf dem Spielfeld.`;
-    }
-
-    // Alle Murmeln einer Zeile oder Spalte rutschen
-    // gemeinsam so weit wie möglich in die Zielrichtung.
-    function tilt(source, direction) {
-      const result = createEmptyBoard();
-
-      if (direction === "L" || direction === "R") {
-        for (let row = 0; row < SIZE; row++) {
-          const amount = source[row].filter(Boolean).length;
-
-          if (direction === "L") {
-            for (let col = 0; col < amount; col++) {
-              result[row][col] = true;
-            }
-          } else {
-            for (let col = SIZE - amount; col < SIZE; col++) {
-              result[row][col] = true;
-            }
-          }
+        for (let row = 0; row < amount; row++) {
+          result[row][col] = true;
         }
-      }
 
-      if (direction === "U" || direction === "D") {
-        for (let col = 0; col < SIZE; col++) {
-          let amount = 0;
+      } else {
 
-          for (let row = 0; row < SIZE; row++) {
-            if (source[row][col]) amount++;
-          }
-
-          if (direction === "U") {
-            for (let row = 0; row < amount; row++) {
-              result[row][col] = true;
-            }
-          } else {
-            for (let row = SIZE - amount; row < SIZE; row++) {
-              result[row][col] = true;
-            }
-          }
+        for (let row = SIZE - amount; row < SIZE; row++) {
+          result[row][col] = true;
         }
+
       }
 
-      return result;
     }
 
-    function calculateSequence(source, sequence) {
-      let result = cloneBoard(source);
+  }
 
-      for (const direction of sequence) {
-        result = tilt(result, direction);
-      }
+  return result;
 
-      return result;
+}
+
+
+// =====================================
+// BEWEGUNGSFOLGE BERECHNEN
+// =====================================
+
+function calculateSequence(source, sequence) {
+
+  let result = cloneBoard(source);
+
+  for (const direction of sequence) {
+
+    result = tilt(result, direction);
+
+  }
+
+  return result;
+
+}
+
+
+// =====================================
+// ERGEBNISSE ANZEIGEN
+// =====================================
+
+function showResults() {
+
+  // Links: L -> D
+  const leftResult =
+    calculateSequence(board, ["L", "D"]);
+
+  // Rechts: D -> L
+  const rightResult =
+    calculateSequence(board, ["D", "L"]);
+
+  renderGrid("leftGrid", leftResult);
+  renderGrid("rightGrid", rightResult);
+
+  document.getElementById("editor").classList.add("hidden");
+  document.getElementById("results").classList.remove("hidden");
+
+}
+
+
+// =====================================
+// ZURÜCK ZUM EDITOR
+// =====================================
+
+function backToEditor() {
+
+  document.getElementById("results").classList.add("hidden");
+  document.getElementById("editor").classList.remove("hidden");
+
+}
+
+
+// =====================================
+// SPIELBRETT ZURÜCKSETZEN
+// =====================================
+
+function resetBoard() {
+
+  board = createEmptyBoard();
+
+  if (SIZE === 9) {
+
+    for (const [row, col] of INITIAL_POSITIONS) {
+
+      board[row - 1][col - 1] = true;
+
     }
 
-    function showResults() {
-      // L = links, D = nach unten
-      const leftResult = calculateSequence(board, ["L", "D"]);
-      const rightResult = calculateSequence(board, ["D", "L"]);
+  }
 
-      renderGrid("leftGrid", leftResult);
-      renderGrid("rightGrid", rightResult);
+  renderGrid("startGrid", board, true);
 
-      document.getElementById("editor").classList.add("hidden");
-      document.getElementById("results").classList.remove("hidden");
-    }
+  updateStatus();
 
-    document.getElementById("solveButton")
-      .addEventListener("click", showResults);
+}
 
-    document.getElementById("resetButton")
-      .addEventListener("click", loadInitialBoard);
 
-    document.getElementById("clearButton")
-      .addEventListener("click", () => {
-        board = createEmptyBoard();
-        renderGrid("startGrid", board, true);
-        updateStartStatus();
-      });
+// =====================================
+// HOME-BILDSCHIRM
+// =====================================
 
-    document.getElementById("backButton")
-      .addEventListener("click", () => {
-        document.getElementById("results").classList.add("hidden");
-        document.getElementById("editor").classList.remove("hidden");
-      });
+function goHome() {
 
-    loadInitialBoard();
-  </script>
+  document.getElementById("home").classList.remove("hidden");
+  document.getElementById("editor").classList.add("hidden");
+  document.getElementById("results").classList.add("hidden");
+
+}
+
+</script>
+
 </body>
 </html>
