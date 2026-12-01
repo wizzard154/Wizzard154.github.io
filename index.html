@@ -1,1289 +1,387 @@
-<!-- Komplett fertiger, funktionierender Code:
-      -Kalender
-      -Trainingsplan
-      -Zeitleiste
-      -Stats
-      -Streaksystem -->
 
 <!DOCTYPE html>
 <html lang="de">
 <head>
-
-      <script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { 
-  getAuth,
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signOut,
-  onAuthStateChanged
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-
-import {
-  getFirestore,
-  doc,
-  getDoc,
-  setDoc
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-            
-  const firebaseConfig = {
-  apiKey: "AIzaSyCwGK0DicEh01tTMm9HxuoKNjyAfUGDYYg",
-  authDomain: "trainingsapp-ee8bf.firebaseapp.com",
-  projectId: "trainingsapp-ee8bf",
-  storageBucket: "trainingsapp-ee8bf.firebasestorage.app",
-  messagingSenderId: "298756172721",
-  appId: "1:298756172721:web:be38b51cac4f1037662b90"
-};
-
-  const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-const db = getFirestore(app);
-window.db = db;
-window.firebaseDB = { doc, getDoc, setDoc };
-
-  // GLOBAL verfügbar machen
-  window.auth = auth;
-  window.firebaseAuth = {
-    createUserWithEmailAndPassword,
-    signInWithEmailAndPassword,
-    signOut,
-    onAuthStateChanged
-  };
-window.register = register;
-window.login = login;
-window.logout = logout;
-
-onAuthStateChanged(auth, async (user) => {
-
-  if (user) {
-        await loadUserData();
-    document.getElementById("loginBox").style.display = "none";
-    document.getElementById("zeitstrahl").style.display = "flex";
-    document.getElementById("resetButton").style.display = "block";
-    document.getElementById("headerButtons").style.display = "flex";
-  } else {
-    document.getElementById("loginBox").style.display = "block";
-    document.getElementById("zeitstrahl").style.display = "none";
-    document.getElementById("resetButton").style.display = "none";
-    document.getElementById("headerButtons").style.display = "none";
-  }
-
-  // 👉 jetzt UI freigeben
-  document.body.style.visibility = "visible";
-
-  renderAll();
-});
-            
-</script>
-      
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>KonFIT</title>
-
+  <title>Murmel-Puzzle</title>
   <style>
-    /* Grundstil für die Seite */
+    :root {
+      color-scheme: dark;
+      --bg: #111827;
+      --panel: #1f2937;
+      --cell: #374151;
+      --marble: #f0b84b;
+      --text: #f9fafb;
+      --muted: #9ca3af;
+      --accent: #60a5fa;
+    }
+
+    * { box-sizing: border-box; }
+
     body {
-      font-family: Arial, sans-serif;
       margin: 0;
-      padding: 0;
-      visibility: hidden;
+      min-height: 100vh;
+      padding: 28px 16px 40px;
+      background: radial-gradient(ellipse at top, #263449 0%, var(--bg) 62%);
+      color: var(--text);
+      font-family: system-ui, sans-serif;
     }
 
-    h1 {
-      text-align: center;
-      margin: 20px 0;
-    }
+    main { width: min(100%, 900px); margin: 0 auto; }
 
-    /* ===== ZEITSTRAHL ===== */
-    /* Horizontale, scrollbare Leiste mit Trainingstagen */
-    #zeitstrahl {
-      display: flex;
-      gap: 12px;
-      overflow-x: auto;          /* Ermöglicht horizontales Scrollen */
-      padding: 20px;
-      scroll-behavior: smooth;   /* Sanftes Scrollen beim Zentrieren */
-    }
+    header { text-align: center; margin-bottom: 24px; }
+    h1 { margin: 0 0 8px; font-size: clamp(1.8rem, 5vw, 2.6rem); }
+    header p { margin: 0; color: var(--muted); }
 
-    .zeitItem {
-      min-width: 120px;
-      height: 170px;
-      border-radius: 14px;
-      border: 2px solid gray;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      text-align: center;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-
-    /* Farbige Status-Markierungen */
-    .done { background: #d4f8d4; border-color: green; }    /* Erledigt */
-    .missed { background: #ffd6d6; border-color: red; }    /* Verpasst */
-    .future { background: #eee; }                          /* Noch offen */
-
-    /* ===== BUTTONS ===== */
-#planButton {
-  display: none;
-  margin: 10px auto;
-  padding: 10px 20px;
-  border-radius: 12px;
-  background: #4CAF50;
-  color: white;
-  border: none;
-  cursor: pointer;
-  font-size: 16px;
-}    #resetButton {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: #e74c3c;
-      color: white;
-      padding: 12px 16px;
-      border-radius: 12px;
-      border: none;
-      cursor: pointer;
-    }
-
-    /* ===== OVERLAY (Popup-Hintergrund) ===== */
-    /* Dunkler Hintergrund, der beim Öffnen eines Popups erscheint */
-    .overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(0, 0, 0, 0.6);
-      display: none;                    /* Standardmäßig versteckt */
-      justify-content: center;
-      align-items: center;
-      z-index: 1000;
-    }
-
-    /* Popup-Box im Overlay */
-    .popupBox {
-      background: white;
-      padding: 20px;
-      border-radius: 15px;
-      width: 85%;
-      max-width: 350px;
-      text-align: center;
-    }
-
-    /* ===== FORTSCHRITTSBALKEN ===== */
-    .progressContainer {
-      width: 100%;
-      height: 10px;
-      background: #ddd;
-      border-radius: 10px;
-      overflow: hidden;
-      margin-bottom: 15px;
-    }
-
-    .progressBar {
-      height: 100%;
-      width: 0%;                        /* Wird per JavaScript aktualisiert */
-      background: #4CAF50;
-      transition: width 0.3s ease;      /* Sanfte Animation */
-    }
-
-    /* ===== KALENDER ===== */
-    #kalenderBox {
-      background: white;
-      width: 90%;
-      max-width: 500px;
-      max-height: 70vh;
-      overflow-y: auto;
-      border-radius: 15px;
-      padding: 15px;
-    }
-
-    .monatsHeader {
-      font-weight: bold;
-      margin: 15px 0 5px;
-      text-align: center;
-    }
-
-    .wochentage, .tageGrid {
+    .boards {
       display: grid;
-      grid-template-columns: repeat(7, 1fr);  /* 7 Spalten für Mo–So */
-      gap: 2px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 22px;
+      align-items: start;
     }
 
-    .wochentage span {
-      text-align: center;
-      font-size: 12px;
-      color: #666;
+    .board-card {
+      background: rgba(31, 41, 55, .94);
+      border: 1px solid #465366;
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 12px 30px rgba(0,0,0,.2);
     }
 
-    .tag {
-      height: 36px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      border-radius: 6px;
-      font-size: 14px;
+    .board-card h2 { margin: 0 0 5px; font-size: 1.15rem; }
+    .subtitle { color: var(--muted); font-size: .88rem; margin-bottom: 15px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      gap: 4px;
+      width: 100%;
+      aspect-ratio: 1;
     }
 
-    .heute { border: 2px solid #e74c3c; }         /* Heutiger Tag */
-    .erledigt { background: #a8e6a3; }            /* Training erledigt */
-    .verpasst { background: #f5a3a3; }            /* Training verpasst */
-    .leer { visibility: hidden; }                 /* Platzhalter-Tage */
-
-    /* ===== TRAININGSPLAN-EDITOR ===== */
-    #planBox {
-      background: white;
-      width: 90%;
-      max-width: 500px;
-      max-height: 80vh;
-      overflow-y: auto;
-      border-radius: 15px;
-      padding: 15px;
-    }
-
-    .planItem {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-      padding: 5px 0;
-      border-bottom: 1px solid #eee;
-      gap: 10px;
-    }
-
-    .planItem input:first-child {
-      flex: 1;
-      padding: 6px 8px;
-      border: 1px solid #ccc;
-      border-radius: 6px;
-      font-size: 14px;
-      height: 34px;
-      box-sizing: border-box;
-    }
-
-    .planItem input:nth-child(2) {
-      width: 60px;
-      text-align: center;
-      padding: 6px 8px;
-      border: 1px solid #ccc;
-      border-radius: 6px;
-      font-size: 14px;
-      height: 34px;
-      box-sizing: border-box;
-    }
-
-    .removeBtn {
-      background: #e74c3c;
-      color: white;
-      border: none;
-      cursor: pointer;
+    .cell {
+      min-width: 0;
+      min-height: 0;
       padding: 0;
-      border-radius: 4px;
-      font-size: 20px;
-      width: 34px;
-      height: 34px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-sizing: border-box;
-      flex-shrink: 0;
-      line-height: 1;
-    }
-
-    #planBox button {
-      display: block;
-      margin: 15px auto 0;
-      padding: 10px 20px;
-      background: #4CAF50;
-      color: white;
-      border: none;
-      border-radius: 10px;
+      border: 1px solid #4b5563;
+      border-radius: 6px;
+      background: var(--cell);
+      display: grid;
+      place-items: center;
       cursor: pointer;
+      touch-action: manipulation;
+      transition: background .12s ease, transform .12s ease;
     }
 
-    #header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 15px 20px;
-}
+    .cell:hover { background: #4b5563; }
+    .cell:active { transform: scale(.94); }
+    .cell:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
 
-#header h1 {
-  margin: 0;
-  font-size: 28px;
-  font-weight: bold;
-  color: #4CAF50;
-  font-family: 'Arial', sans-serif;
-  letter-spacing: 2px;
-}
+    .marble {
+      width: 68%;
+      height: 68%;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle at 32% 27%,
+        #fff0bd 0%,
+        #f5ca70 22%,
+        var(--marble) 56%,
+        #b7791f 100%
+      );
+      border: 1px solid #ffdc8a;
+      box-shadow: inset -2px -3px 5px rgba(93,52,4,.3),
+                  0 2px 4px rgba(0,0,0,.35);
+      pointer-events: none;
+    }
 
-#headerButtons {
-  display: none;
-  gap: 10px;
-}
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin: 22px 0 12px;
+    }
 
-/* ===== SIDEBAR ===== */
-.sidebar {
-  position: fixed;
-  right: 0;
-  top: 0;
-  width: 250px;
-  height: 100%;
-  background: white;
-  box-shadow: -2px 0 5px rgba(0, 0, 0, 0.3);
-  transform: translateX(100%);
-  transition: transform 0.3s ease;
-  z-index: 1000;
-  padding: 20px;
-  box-sizing: border-box;
-}
+    button.action {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 18px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--accent);
+      color: #102033;
+    }
 
-.sidebar.open {
-  transform: translateX(0);
-}
+    button.action.secondary {
+      background: #4b5563;
+      color: var(--text);
+    }
 
-.sidebar h3 {
-  margin-top: 40px;
-  margin-bottom: 20px;
-}
+    .status {
+      min-height: 1.5em;
+      text-align: center;
+      color: var(--muted);
+      font-size: .92rem;
+    }
 
-.sidebar ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
+    .hidden { display: none !important; }
 
-.sidebar li {
-  margin-bottom: 15px;
-}
+    .legend {
+      text-align: center;
+      color: var(--muted);
+      font-size: .85rem;
+      margin-top: 16px;
+    }
 
-.sidebar button {
-  width: 100%;
-  padding: 12px;
-  background: #f0f0f0;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  text-align: left;
-  font-size: 16px;
-}
-
-.sidebar button:hover {
-  background: #e0e0e0;
-}
-
-.sidebar .closeBtn {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  background: none;
-  border: none;
-  font-size: 22px;
-  cursor: pointer;
-}  </style>
+    @media (max-width: 620px) {
+      body { padding: 20px 10px 32px; }
+      .boards { grid-template-columns: 1fr; gap: 16px; }
+      .board-card { padding: 14px; }
+      .grid { gap: 3px; }
+    }
+  </style>
 </head>
-
 <body>
+  <main>
+    <header>
+      <h1>Murmel-Puzzle</h1>
+      <p>Setze die Murmeln und vergleiche LU und UL.</p>
+    </header>
 
-  <div id="header">
-  <h1>Kon<em>FIT</em></h1>
-  <div id="headerButtons">
-    <button onclick="openSettings()">&#9776;</button>
-  </div>
-</div>
-
-      <div id="loginBox">
-  <h3>Login</h3>
-  <input id="email" placeholder="E-Mail">
-  <input id="password" type="password" placeholder="Passwort">
-
-  <button onclick="register()">Registrieren</button>
-  <button onclick="login()">Login</button>
-</div>
-      
-  <!-- Horizontaler Zeitstrahl mit Trainingstagen -->
-  <div id="zeitstrahl"></div>
-
-  <button id="planButton" onclick="openPlan()">Trainingsplan</button>
-  <button id="resetButton" onclick="resetData()">Reset</button>
-  
-  <!-- ===== KALENDER POPUP ===== -->
-  <div id="kalenderOverlay" class="overlay" onclick="closeKalender()">
-    <div id="kalenderBox" onclick="event.stopPropagation()"></div>
-  </div>
-
-<!-- ===== STATS POPUP ==== -->
-  <div id="statsOverlay" class="overlay" onclick="closeStats()">
-  <div class="popupBox" onclick="event.stopPropagation()">
-    <h3>📊 Statistik</h3>
-    <div id="statsContent"></div>
-    <button onclick="closeStats()">Schließen</button>
-  </div>
-</div>    
-
-
-  <!-- ===== JOGGEN POPUP ===== -->
-  <div id="jogOverlay" class="overlay">
-    <div class="popupBox" onclick="event.stopPropagation()">
-      <h3>🏃 Joggen</h3>
-      <p>Training beendet?</p>
-      <button onclick="confirmJog()">Workout abschließen</button>
-      <button onclick="closeJog()">Abbrechen</button>
-    </div>
-  </div>
-
-  <!-- ===== TENNIS POPUP ===== -->
-  <div id="tennisOverlay" class="overlay">
-    <div class="popupBox" onclick="event.stopPropagation()">
-      <h3>🎾 Tennis</h3>
-      <p>Training beendet?</p>
-      <button onclick="confirmTennis()">Workout beenden</button>
-      <button onclick="closeTennis()">Abbrechen</button>
-    </div>
-  </div>
-
-  <!-- ===== WORKOUT POPUP (Calisthenics) ===== -->
-  <div id="workoutOverlay" class="overlay">
-    <div class="popupBox">
-      <div class="progressContainer">
-        <div id="progressBar" class="progressBar"></div>
+    <section id="editor" class="board-card">
+      <h2>Ausgangssituation</h2>
+      <div class="subtitle">
+        Klicke auf ein Feld, um eine Murmel hinzuzufügen
+        oder zu entfernen.
       </div>
-      <h3 id="exerciseTitle"></h3>
-      <p id="exerciseInfo"></p>
-      <button id="workoutBtn" onclick="nextExercise()">Weiter</button>
-      <button onclick="cancelWorkout()">Abbrechen</button>
-    </div>
-  </div>
 
-  <!-- ===== TRAININGSPLAN EDITOR ===== -->
-  <div id="planOverlay" class="overlay" onclick="closePlan()">
-    <div id="planBox" onclick="event.stopPropagation()">
-      <h3>Trainingsplan bearbeiten</h3>
-      <div id="planList"></div>
-      <button onclick="addExercise()">+ Übung hinzufügen</button>
-      <button onclick="savePlan()">Speichern</button>
-    </div>
-  </div>
+      <div id="startGrid" class="grid"></div>
 
-      <!-- ===== SIDEBAR ===== -->
-<div id="sidebar" class="sidebar">
-  <button class="closeBtn" onclick="closeSettings()">× Menü</button>
-  <h3></h3>
-  <ul>
-    <li><button onclick="openStats(); closeSettings();">📊 Statistiken</button></li>
-    <li><button onclick="openKalender(); closeSettings();">📅 Kalender</button></li>
-    <li><button onclick="openPlan(); closeSettings();">🏋️ Trainingsplan</button></li>
-    <li><button onclick="logout(); closeSettings();">🚪 Ausloggen</button></li>
-  </ul>
-</div>
+      <div class="controls">
+        <button id="solveButton" class="action">
+          OK – Berechnen
+        </button>
+        <button id="resetButton" class="action secondary">
+          Startposition wiederherstellen
+        </button>
+        <button id="clearButton" class="action secondary">
+          Alle löschen
+        </button>
+      </div>
+
+      <div id="startStatus" class="status"></div>
+    </section>
+
+    <section id="results" class="boards hidden">
+      <article class="board-card">
+        <h2>Linkes Spielfeld: LU</h2>
+        <div class="subtitle">Erst links, dann nach unten.</div>
+        <div id="leftGrid" class="grid"></div>
+      </article>
+
+      <article class="board-card">
+        <h2>Rechtes Spielfeld: UL</h2>
+        <div class="subtitle">Erst nach unten, dann links.</div>
+        <div id="rightGrid" class="grid"></div>
+      </article>
+
+      <div class="controls" style="grid-column: 1 / -1;">
+        <button id="backButton" class="action">
+          Zurück zum Start
+        </button>
+      </div>
+    </section>
+
+    <div class="legend">
+      9 × 9 Felder · Murmeln rutschen bis zum Rand
+      oder bis zu einer anderen Murmel.
+    </div>
+  </main>
 
   <script>
-    // ===== KONSTANTEN =====
-    const STORAGE_KEY = "trainingData";   // Key für erledigte Trainings
-    const PLAN_KEY = "plan";              // Key für den Übungsplan
-    const COUNT_KEY = "workoutCount";
-    const progressionChains = {
-  "Klimmzüge": [
-    "Klimmzüge",
-    "Pull-Ups",
-    "High Pulls",
-    "Muscle Ups"
-  ],
+    const SIZE = 9;
 
-  "Liegestütze": [
-    "Liegestütze",
-    "Ring Push-Ups",
-    "Bulgarian Push-Ups",
-    "One Arm Push-Ups"
-  ],
-
-  "Dips": [
-  "Dips",
-  "Straight Bar Dips",
-  "Ring Dips",
-  "Deep Ring Dips"
-  ],  
-      
-  "Rudern": [
-  "Rudern",
-  "Feet Elevated Rows",
-  "Bulgarisches Rudern",
-  "Front Lever Rows (tuck)"
-  ],
-      
-  "Hanging Leg-Raises": [
-  "Hanging Leg-Raises",
-  "Full Hanging Leg-Raises",
-  "Dragonflag Negatives",
-  "Dragonflag Pulls"
-  ]
-  
-};
-
-    // ===== DATEN LADEN =====
-    // Lädt gespeicherte Trainingsdaten aus localStorage (oder leeres Array)
-    let trainingData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-
-    // Standard-Calisthenics-Plan (wird aus localStorage geladen, falls vorhanden)
-    let calisthenicsPlan = JSON.parse(localStorage.getItem(PLAN_KEY)) || [
-      { name: "Klimmzüge", reps: "3x" },
-      { name: "Klimmzüge", reps: "3x" },
-      { name: "Klimmzüge", reps: "3x" },
-      { name: "Dips", reps: "3x" },
-      { name: "Dips", reps: "3x" },
-      { name: "Dips", reps: "3x" },
-      { name: "Rudern", reps: "7x" },
-      { name: "Rudern", reps: "7x" },
-      { name: "Rudern", reps: "7x" },
-      { name: "Liegestütze", reps: "5x" },
-      { name: "Liegestütze", reps: "5x" },
-      { name: "Liegestütze", reps: "5x" },
-      { name: "Hanging Leg-Raises", reps: "5x" },
-      { name: "Hanging Leg-Raises", reps: "5x" },
-      { name: "Hanging Leg-Raises", reps: "5x" }
+    // Startpositionen: [Zeile, Spalte]
+    const INITIAL_POSITIONS = [
+      [9, 1],
+      [1, 9],
+      [5, 5],
+      [6, 2],
+      [3, 3],
+      [8, 4],
+      [7, 7],
+      [4, 8],
+      [2, 6]
     ];
 
-    let workoutCount = parseInt(localStorage.getItem(COUNT_KEY)) || 0;
+    let board = createEmptyBoard();
 
-    // ===== ZUSTANDSVARIABLEN =====
-    let selectedDateKey = null;   // Aktuell ausgewähltes Datum
-    let activeWorkout = null;     // Aktueller Workout-Fortschritt
-
-    // ===== HILFSFUNKTIONEN =====
-
-    // Speichert Trainingsdaten in localStorage
-    async function save() {
-  const user = auth.currentUser;
-  if (!user) return;
-
-  await firebaseDB.setDoc(
-    firebaseDB.doc(db, "users", user.uid),
-    {
-      trainingData: trainingData,
-      plan: calisthenicsPlan
-    },
-    { merge: true }
-  );
-}
-
-    // Bestimmt den Trainingstyp basierend auf dem Wochentag
-    // Mo(1), Mi(3), Sa(6) = Calisthenics
-    // Di(2), Do(4), So(0) = Joggen
-    // Fr(5) = Tennis
-    function getType(date) {
-      const day = date.getDay();
-      if ([1, 3, 6].includes(day)) return "Calisthenics";
-      if ([2, 4, 0].includes(day)) return "Joggen";
-      return "Tennis";
+    function createEmptyBoard() {
+      return Array.from(
+        { length: SIZE },
+        () => Array(SIZE).fill(false)
+      );
     }
 
-    // Vergleicht zwei Daten (nur Jahr, Monat, Tag – ohne Uhrzeit)
-    function isSameDay(d1, d2) {
-      return d1.toDateString() === d2.toDateString();
-    }
+    function loadInitialBoard() {
+      board = createEmptyBoard();
 
-    // Prüft, ob ein Datum in der Vergangenheit liegt
-    function isPast(date) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const compare = new Date(date);
-      compare.setHours(0, 0, 0, 0);
-      return compare < today;
-    }
-
-    // ===== RESET =====
-    async function resetData() {
-  if (!confirm("Alle Daten löschen?")) return;
-
-  trainingData = [];
-  
-  // Standard-Plan wiederherstellen
-  calisthenicsPlan = [
-    { name: "Klimmzüge", reps: "3x" },
-    { name: "Klimmzüge", reps: "3x" },
-    { name: "Klimmzüge", reps: "3x" },
-    { name: "Dips", reps: "3x" },
-    { name: "Dips", reps: "3x" },
-    { name: "Dips", reps: "3x" },
-    { name: "Rudern", reps: "7x" },
-    { name: "Rudern", reps: "7x" },
-    { name: "Rudern", reps: "7x" },
-    { name: "Liegestütze", reps: "5x" },
-    { name: "Liegestütze", reps: "5x" },
-    { name: "Liegestütze", reps: "5x" },
-    { name: "Hanging Leg-Raises", reps: "5x" },
-    { name: "Hanging Leg-Raises", reps: "5x" },
-    { name: "Hanging Leg-Raises", reps: "5x" }
-  ];
-
-  await save();
-
-  location.reload();
-}
-
-    // ===== ZEITSTRAHL RENDERN =====
-    function renderZeitstrahl() {
-      const container = document.getElementById("zeitstrahl");
-      container.innerHTML = "";
-      const today = new Date();
-      let todayElement = null;
-
-      // Zeigt 7 Tage zurück und 7 Tage voraus
-      for (let i = -7; i <= 7; i++) {
-        const date = new Date();
-        date.setDate(today.getDate() + i);
-        const key = date.toDateString();
-
-        // Prüft, ob für dieses Datum ein Eintrag existiert
-        const entry = trainingData.find(e => e.date === key);
-        const type = getType(date);
-
-        // Erstellt die Karte
-        const div = document.createElement("div");
-        div.className = "zeitItem";
-
-        // Status bestimmen
-        let status, statusClass;
-        if (entry) {
-          status = "✔️ erledigt";
-          statusClass = "done";
-        } else if (isPast(date)) {
-          status = "❌ verpasst";
-          statusClass = "missed";
-        } else {
-          status = "⏳ offen";
-          statusClass = "future";
-        }
-
-        div.classList.add(statusClass);
-
-        // Inhalt der Karte
-        div.innerHTML = `
-          <div><b>${getLabel(i,date)}</b></div>
-          <div>${type}</div>
-          <div>${status}</div>
-        `;
-
-        // Klick-Handler: Öffnet das passende Popup
-        div.onclick = () => handleClick(date, key, entry, type);
-        container.appendChild(div);
-
-        // Merkt sich das heutige Element zum Zentrieren
-        if (i === 0) todayElement = div;
+      for (const [row, col] of INITIAL_POSITIONS) {
+        board[row - 1][col - 1] = true;
       }
 
-      // Scrollt zum heutigen Tag
-      setTimeout(() => {
-        if (todayElement) {
-          todayElement.scrollIntoView({ inline: "center", behavior: "smooth" });
-        }
-      }, 100);
+      renderGrid("startGrid", board, true);
+      updateStartStatus();
     }
 
-    // ===== KLICK-HANDLER =====
-    function handleClick(date, key, entry, type) {
-      // Nur vergangene/heutige Tage ohne Eintrag können angeklickt werden
-      if (!isPast(date) && !isSameDay(date, new Date())) return;
-      if (entry) return;
-
-      selectedDateKey = key;
-
-      // Öffnet das passende Popup je nach Trainingstyp
-      if (type === "Joggen") {
-        document.getElementById("jogOverlay").style.display = "flex";
-      } else if (type === "Tennis") {
-        document.getElementById("tennisOverlay").style.display = "flex";
-      } else {
-        // Calisthenics: Startet das Workout
-        activeWorkout = { index: 0, dateKey: key };
-        document.getElementById("workoutOverlay").style.display = "flex";
-        document.getElementById("workoutBtn").innerText = "Weiter";
-        showExercise();
-      }
+    function cloneBoard(source) {
+      return source.map(row => [...row]);
     }
 
-    function getLabel(i,date){
-      if(i===-2) return "Vorgestern";
-      if(i===-1) return "Gestern";
-      if(i===0) return "Heute";
-      if(i===1) return "Morgen";
-      if(i===2) return "Übermorgen";
-      return date.toLocaleDateString("de-DE",{weekday:"short" , day:"2-digit" , month:"short"});
-    }
+    function renderGrid(elementId, currentBoard, editable = false) {
+      const container = document.getElementById(elementId);
+      container.replaceChildren();
 
-        async function loadUserData() {
-  const user = auth.currentUser;
-  if (!user) return;
+      for (let row = 0; row < SIZE; row++) {
+        for (let col = 0; col < SIZE; col++) {
+          const cell = document.createElement("button");
 
-  const snap = await firebaseDB.getDoc(
-    firebaseDB.doc(db, "users", user.uid)
-  );
+          cell.type = "button";
+          cell.className = "cell";
 
-  if (snap.exists()) {
-    const data = snap.data();
+          cell.setAttribute(
+            "aria-label",
+            `Zeile ${row + 1}, Spalte ${col + 1}`
+          );
 
-    trainingData = data.trainingData || [];
-    calisthenicsPlan = data.plan || calisthenicsPlan;
-    if (!data.plan) await save();
+          if (currentBoard[row][col]) {
+            const marble = document.createElement("span");
+            marble.className = "marble";
+            cell.appendChild(marble);
+          }
 
-    renderAll();
-  }
-}
-        
-    // ===== JOGGEN POPUP =====
-    function confirmJog() {
-      saveWorkout(selectedDateKey);
-      closeJog();
-    }
+          if (editable) {
+            cell.addEventListener("click", () => {
+              board[row][col] = !board[row][col];
 
-    function closeJog() {
-      document.getElementById("jogOverlay").style.display = "none";
-    }
+              renderGrid("startGrid", board, true);
+              updateStartStatus();
+            });
+          } else {
+            cell.disabled = true;
+            cell.style.cursor = "default";
+          }
 
-    // ===== TENNIS POPUP =====
-    function confirmTennis() {
-      saveWorkout(selectedDateKey);
-      closeTennis();
-    }
-
-    function closeTennis() {
-      document.getElementById("tennisOverlay").style.display = "none";
-    }
-
-    // ===== WORKOUT (Calisthenics) =====
-    function showExercise() {
-      const exercise = calisthenicsPlan[activeWorkout.index];
-      document.getElementById("exerciseTitle").innerText = exercise.name;
-      document.getElementById("exerciseInfo").innerText = exercise.reps;
-
-      // Aktualisiert den Fortschrittsbalken
-      const progress = ((activeWorkout.index + 1) / calisthenicsPlan.length) * 100;
-      document.getElementById("progressBar").style.width = progress + "%";
-
-      // Ändert Button-Text bei letzter Übung
-      if (activeWorkout.index === calisthenicsPlan.length - 1) {
-        document.getElementById("workoutBtn").innerText = "Workout beenden";
-      }
-    }
-
-    function nextExercise() {
-      activeWorkout.index++;
-
-      if (activeWorkout.index >= calisthenicsPlan.length) {
-        // Workout abgeschlossen
-        saveWorkout(activeWorkout.dateKey);
-        document.getElementById("workoutOverlay").style.display = "none";
-      } else {
-        showExercise();
-      }
-    }
-
-  function cancelWorkout() {
-    if (!confirm("Workout wirklich abbrechen?")) return;
-
-    activeWorkout = null;
-    document.getElementById("workoutOverlay").style.display = "none";
-  }
-    
-    // Speichert ein abgeschlossenes Training
-  async function saveWorkout(key) {
-      if (!trainingData.find(e => e.date === key)) {
-  trainingData.push({ date: key });
-}
-
-        const date = new Date(key);
-        const type = getType(date); 
-      
-      if (type === "Calisthenics") {
-        workoutCount++;
-        localStorage.setItem(COUNT_KEY, workoutCount);
-        if (workoutCount % 6 === 0) { increaseIntensity();}
-      }
-      
-      await save();
-      renderAll();
-    }
-
-  function getNextExercise(name) {
-    // Erst in vordefinierten Ketten suchen
-    for (let key in progressionChains) {
-      const chain = progressionChains[key];
-      const index = chain.indexOf(name);
-
-      if (index !== -1 && index < chain.length - 1) {
-        return chain[index + 1];
-      }
-    }
-
-    // Dann in benutzerdefinierten Progressionsketten suchen
-    for (let i = 0; i < calisthenicsPlan.length; i++) {
-      if (calisthenicsPlan[i].name === name && calisthenicsPlan[i].progressionChain && calisthenicsPlan[i].progressionChain.length > 0) {
-        const chainIndex = calisthenicsPlan[i].progressionChain.indexOf(name);
-        if (chainIndex !== -1 && chainIndex < calisthenicsPlan[i].progressionChain.length - 1) {
-          return calisthenicsPlan[i].progressionChain[chainIndex + 1];
+          container.appendChild(cell);
         }
       }
     }
 
-    // Legacy-Support: alte "progression" einzelne Übung
-    for (let i = 0; i < calisthenicsPlan.length; i++) {
-      if (calisthenicsPlan[i].name === name && calisthenicsPlan[i].progression) {
-        return calisthenicsPlan[i].progression;
-      }
+    function countMarbles(currentBoard) {
+      return currentBoard.reduce(
+        (sum, row) => sum + row.filter(Boolean).length,
+        0
+      );
     }
 
-    return null;
-  }
+    function updateStartStatus() {
+      const count = countMarbles(board);
 
- function increaseIntensity() {
-
-  calisthenicsPlan.forEach(ex => {
-
-    let reps = parseInt(ex.reps);
-
-    if (isNaN(reps)) return;
-
-    // 👉 1. Fall: unter 15 → einfach +1
-    if (reps < 15) {
-      reps++;
-      ex.reps = reps + "x";
+      document.getElementById("startStatus").textContent =
+        `${count} Murmel${count === 1 ? "" : "n"} auf dem Spielfeld.`;
     }
 
-    // 👉 2. Fall: bei 15 → Progression wechseln (nur für vorgegebene Ketten)
-    else {
-      const next = getNextExercise(ex.name);
+    // Alle Murmeln einer Zeile oder Spalte rutschen
+    // gemeinsam so weit wie möglich in die Zielrichtung.
+    function tilt(source, direction) {
+      const result = createEmptyBoard();
 
-      if (next) {
-        ex.name = next;
-        ex.reps = "3x";
-      } else {
-        // Keine Progression verfügbar → bleibt bei 15+
-        // (auch für benutzerdefinierte Übungen)
-        ex.reps = "15x";
-      }
-    }
-  });
+      if (direction === "L" || direction === "R") {
+        for (let row = 0; row < SIZE; row++) {
+          const amount = source[row].filter(Boolean).length;
 
-  localStorage.setItem(PLAN_KEY, JSON.stringify(calisthenicsPlan));
-
-  alert("🔥 Progression aktualisiert!");
-}
-    
-    // ===== KALENDER =====
-    function openKalender() {
-      document.getElementById("kalenderOverlay").style.display = "flex";
-      renderKalender();
-    }
-
-    function closeKalender() {
-      document.getElementById("kalenderOverlay").style.display = "none";
-    }
-
-   function renderKalender() {
-  const box = document.getElementById("kalenderBox");
-  box.innerHTML = "";
-  const today = new Date();
-  const currentYear = today.getFullYear();
-
-  let todayElement = null; // 👈 merken für Scroll
-
-  const monatsnamen = [
-    "Januar", "Februar", "März", "April", "Mai", "Juni",
-    "Juli", "August", "September", "Oktober", "November", "Dezember"
-  ];
-
-  for (let m = 0; m < 12; m++) {
-    // ===== Monatsüberschrift =====
-    const header = document.createElement("div");
-    header.className = "monatsHeader";
-    header.innerText = monatsnamen[m] + " " + currentYear;
-    box.appendChild(header);
-
-    // ===== Wochentage =====
-    const wochentage = document.createElement("div");
-    wochentage.className = "wochentage";
-
-    ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].forEach(tag => {
-      const span = document.createElement("span");
-      span.innerText = tag;
-      wochentage.appendChild(span);
-    });
-
-    box.appendChild(wochentage);
-
-    // ===== Grid =====
-    const grid = document.createElement("div");
-    grid.className = "tageGrid";
-
-    const firstDay = new Date(currentYear, m, 1);
-    let startDay = firstDay.getDay();
-    startDay = (startDay === 0) ? 6 : startDay - 1;
-
-    // Leere Felder am Anfang
-    for (let i = 0; i < startDay; i++) {
-      const empty = document.createElement("div");
-      empty.className = "tag leer";
-      grid.appendChild(empty);
-    }
-
-    const daysInMonth = new Date(currentYear, m + 1, 0).getDate();
-
-    // ===== Tage =====
-    for (let d = 1; d <= daysInMonth; d++) {
-      const el = document.createElement("div");
-      el.className = "tag";
-
-      const date = new Date(currentYear, m, d);
-      const key = date.toDateString();
-      const entry = trainingData.find(e => e.date === key);
-
-      // Markierungen
-      if (isSameDay(date, today)) {
-        el.classList.add("heute");
-        todayElement = el; // 👈 speichern
+          if (direction === "L") {
+            for (let col = 0; col < amount; col++) {
+              result[row][col] = true;
+            }
+          } else {
+            for (let col = SIZE - amount; col < SIZE; col++) {
+              result[row][col] = true;
+            }
+          }
+        }
       }
 
-      if (entry) el.classList.add("erledigt");
-      else if (isPast(date)) el.classList.add("verpasst");
+      if (direction === "U" || direction === "D") {
+        for (let col = 0; col < SIZE; col++) {
+          let amount = 0;
 
-      el.innerText = d;
-      grid.appendChild(el);
+          for (let row = 0; row < SIZE; row++) {
+            if (source[row][col]) amount++;
+          }
+
+          if (direction === "U") {
+            for (let row = 0; row < amount; row++) {
+              result[row][col] = true;
+            }
+          } else {
+            for (let row = SIZE - amount; row < SIZE; row++) {
+              result[row][col] = true;
+            }
+          }
+        }
+      }
+
+      return result;
     }
 
-    box.appendChild(grid);
-  }
+    function calculateSequence(source, sequence) {
+      let result = cloneBoard(source);
 
-  // ===== Scroll zum heutigen Tag =====
-  setTimeout(() => {
-    if (todayElement) {
-      todayElement.scrollIntoView({
-        behavior: "smooth",
-        block: "center"
+      for (const direction of sequence) {
+        result = tilt(result, direction);
+      }
+
+      return result;
+    }
+
+    function showResults() {
+      // L = links, D = nach unten
+      const leftResult = calculateSequence(board, ["L", "D"]);
+      const rightResult = calculateSequence(board, ["D", "L"]);
+
+      renderGrid("leftGrid", leftResult);
+      renderGrid("rightGrid", rightResult);
+
+      document.getElementById("editor").classList.add("hidden");
+      document.getElementById("results").classList.remove("hidden");
+    }
+
+    document.getElementById("solveButton")
+      .addEventListener("click", showResults);
+
+    document.getElementById("resetButton")
+      .addEventListener("click", loadInitialBoard);
+
+    document.getElementById("clearButton")
+      .addEventListener("click", () => {
+        board = createEmptyBoard();
+        renderGrid("startGrid", board, true);
+        updateStartStatus();
       });
-    }
-  }, 100);
-}
 
-    // ===== TRAININGSPLAN EDITOR =====
-    function openPlan() {
-      document.getElementById("planOverlay").style.display = "flex";
-      renderPlan();
-    }
-
-    function closePlan() {
-      document.getElementById("planOverlay").style.display = "none";
-    }
-
-    function renderPlan() {
-      const list = document.getElementById("planList");
-      list.innerHTML = "";
-
-      calisthenicsPlan.forEach((exercise, index) => {
-        const row = document.createElement("div");
-        row.className = "planItem";
-        
-        // Prüfe, ob diese Übung in einer vordefinierten Progressionskette ist
-        const isInPredefinedChain = isExerciseInPredefinedChain(exercise.name);
-        
-        // Name-Input: read-only für vordefinierte, editierbar für benutzerdefinierte
-        const nameInputDisabled = isInPredefinedChain ? "disabled" : "";
-        const nameInputStyle = isInPredefinedChain ? "background-color: #f5f5f5; cursor: not-allowed;" : "";
-        
-        row.innerHTML = `
-          <input type="text" value="${exercise.name}" oninput="updateName(${index}, this.value)" ${nameInputDisabled} style="${nameInputStyle}">
-          <input type="number" min="1"
-                  value="${exercise.reps.replace('x','')}" 
-                  oninput="updateReps(${index}, this.value)">
-          <button onclick="removeExercise(${index})" class="removeBtn">×</button>
-        `;
-        list.appendChild(row);
-
-        // Progressions-Eingabefeld nur für Übungen, die nicht in vordefinierten Ketten sind
-        if (!isInPredefinedChain) {
-          const progressionRow = document.createElement("div");
-          progressionRow.style.marginBottom = "12px";
-          progressionRow.style.fontSize = "12px";
-          progressionRow.style.color = "#666";
-          
-          const chainValue = exercise.progressionChain ? exercise.progressionChain.join(", ") : (exercise.progression || "");
-          
-          progressionRow.innerHTML = `
-            <label>Progressionskette (komma-getrennt):</label><br>
-            <input type="text" 
-                   value="${chainValue}" 
-                   placeholder="z.B. Übung 1, Übung 2, Übung 3" 
-                   oninput="updateProgressionChain(${index}, this.value)"
-                   style="width: 100%; padding: 6px; box-sizing: border-box; margin-top: 4px;">
-            <p style="font-size: 11px; color: #999; margin-top: 4px;">Tipp: Geben Sie mehrere Stufen ein (komma-getrennt). Nach 15 Wiederholungen wird zur nächsten Stufe gewechselt.</p>
-          `;
-          list.appendChild(progressionRow);
-        }
+    document.getElementById("backButton")
+      .addEventListener("click", () => {
+        document.getElementById("results").classList.add("hidden");
+        document.getElementById("editor").classList.remove("hidden");
       });
-    }
 
-    function savePlan() {
-      localStorage.setItem(PLAN_KEY, JSON.stringify(calisthenicsPlan));
-      closePlan();
-    }
-
-    function updateReps(index, value) {
-    let num = parseInt(value);
-
-    if (isNaN(num) || num < 1) {
-      num = 1; // fallback
-    }
-  
-  calisthenicsPlan[index].reps = num + "x";
-}
-
-    function updateName(index, value) {
-      calisthenicsPlan[index].name = value;
-    }
-
-    function updateProgression(index, value) {
-      if (!calisthenicsPlan[index]) return;
-      if (value.trim() === "") {
-        calisthenicsPlan[index].progression = undefined;
-      } else {
-        calisthenicsPlan[index].progression = value.trim();
-      }
-    }
-
-    function updateProgressionChain(index, value) {
-      if (!calisthenicsPlan[index]) return;
-      
-      const trimmed = value.trim();
-      if (trimmed === "") {
-        // Leere Eingabe → lösche Progressionskette und alte Progression
-        calisthenicsPlan[index].progressionChain = undefined;
-        calisthenicsPlan[index].progression = undefined;
-      } else {
-        // Komma-getrennte Werte in Array umwandeln
-        const chain = trimmed.split(",").map(item => item.trim()).filter(item => item !== "");
-        calisthenicsPlan[index].progressionChain = chain;
-        // Alte Progression entfernen, wenn neue Kette eingegeben wurde
-        calisthenicsPlan[index].progression = undefined;
-      }
-    }
-
-    function isExerciseInPredefinedChain(exerciseName) {
-      for (let key in progressionChains) {
-        if (progressionChains[key].includes(exerciseName)) {
-          return true;
-        }
-      }
-      return false;
-    }
-
-    function addExercise() {
-      calisthenicsPlan.push({ name: "Neue Übung", reps: "3x" });
-      renderPlan();
-    }
-
-    function removeExercise(index) {
-      if (!confirm("Willst du diese Übung wirklich löschen?")) return;
-      calisthenicsPlan.splice(index, 1);
-      renderPlan();
-    }
-
-    function openStats() {
-  document.getElementById("statsOverlay").style.display = "flex";
-  renderStats();
-}
-
-function closeStats() {
-  document.getElementById("statsOverlay").style.display = "none";
-}
-
-function renderStats() {
-  let stats = {
-    "Calisthenics": 0,
-    "Joggen": 0,
-    "Tennis": 0
-  };
-
-  trainingData.forEach(entry => {
-    const date = new Date(entry.date);
-    const type = getType(date);
-    stats[type]++;
-  });
-
-  const streak = calculateStreak();
-
-  const content = document.getElementById("statsContent");
-  
-  const today = new Date();
-  const currentWeekKey = getWeekKey(today);
-  const currentWeekCount = trainingData.filter(e => 
-    getWeekKey(new Date(e.date)) === currentWeekKey
-  ).length;
-
-  content.innerHTML = `
-    <p>💪 Calisthenics: ${stats["Calisthenics"]}</p>
-    <p>🏃 Joggen: ${stats["Joggen"]}</p>
-    <p>🎾 Tennis: ${stats["Tennis"]}</p>
-
-    <hr>
-
-    <p>🔥 Aktuelle Streak: ${streak.current} Wochen</p>
-    <p>🏆 Beste Streak: ${streak.best} Wochen</p>
-    <p style="font-size:12px; color:gray;">(≥2 Trainings pro Woche)</p>
-    <p>Diese Woche: ${currentWeekCount}/2 Trainings</p>
-  `;
-}
-
-function getWeekKey(date) {
-  const d = new Date(date);
-  d.setHours(0,0,0,0);
-
-  // ISO Woche (Montag Start)
-  const day = d.getDay() || 7;
-  d.setDate(d.getDate() + 4 - day);
-
-  const yearStart = new Date(d.getFullYear(), 0, 1);
-  const week = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
-
-  return d.getFullYear() + "-W" + week;
-}
-    
-    function isNextWeek(w1, w2) {
-  const [y1, week1] = w1.split("-W").map(Number);
-  const [y2, week2] = w2.split("-W").map(Number);
-
-  if (y1 === y2 && week2 === week1 + 1) return true;
-
-  // Jahreswechsel (z.B. Woche 52 → 1)
-  if (y2 === y1 + 1 && week1 >= 52 && week2 === 1) return true;
-
-  return false;
-}
-
-    function calculateStreak() {
-  let weeks = {};
-
-  trainingData.forEach(entry => {
-    const key = getWeekKey(new Date(entry.date));
-    if (!weeks[key]) weeks[key] = 0;
-    weeks[key]++;
-  });
-
-  const validWeeks = Object.keys(weeks)
-    .filter(k => weeks[k] >= 2)
-    .sort();
-
-  let bestStreak = 0;
-  let currentStreak = 0;
-  let temp = 0;
-
-  for (let i = 0; i < validWeeks.length; i++) {
-    if (i === 0) temp = 1;
-    else if (isNextWeek(validWeeks[i - 1], validWeeks[i])) temp++;
-    else temp = 1;
-
-    if (temp > bestStreak) bestStreak = temp;
-  }
-
-  const today = new Date();
-  const currentWeekKey = getWeekKey(today);
-  const currentWeekCount = weeks[currentWeekKey] || 0;
-
-  if (currentWeekCount >= 2) {
-    currentStreak = 1;
-
-    for (let i = validWeeks.length - 1; i > 0; i--) {
-      if (isNextWeek(validWeeks[i - 1], validWeeks[i])) {
-        currentStreak++;
-      } else break;
-    }
-  }
-
-  return {
-    current: currentStreak,
-    best: bestStreak
-  };
-}
-  
-
- async function getBestStreak(weeks) {
-  const validWeeks = Object.keys(weeks)
-    .filter(k => weeks[k] >= 2)
-    .sort();
-
-  let best = 0;
-  let current = 0;
-
-  for (let i = 0; i < validWeeks.length; i++) {
-    if (i === 0) {
-      current = 1;
-    } else if (isNextWeek(validWeeks[i - 1], validWeeks[i])) {
-      current++;
-    } else {
-      current = 1;
-    }
-
-    if (current > best) best = current;
-  }
-
-  return best;
-}
-
-async function register() {
-  const email = document.getElementById("email").value;
-  const password = document.getElementById("password").value;
-
-  try {
-    const userCredential = await firebaseAuth.createUserWithEmailAndPassword(auth, email, password);
-
-    await firebaseDB.setDoc(
-      firebaseDB.doc(db, "users", userCredential.user.uid),
-      {
-        trainingData: [],
-        plan: calisthenicsPlan
-      }
-    );
-
-    console.log("Registriert:", userCredential.user.email);
-
-  } catch (err) {
-    alert(err.message);
-  }
-}
-        
-function login() {
-  const email = document.getElementById("email").value;
-  const password = document.getElementById("password").value;
-
-  firebaseAuth.signInWithEmailAndPassword(auth, email, password)
-    .then(user => {
-      console.log("Eingeloggt:", user.user.email);
-      document.getElementById("loginBox").style.display = "none";
-    })
-    .catch(err => alert(err.message));
-}
-
-function switchToRegister() {}
-function switchToLogin() {}
-
-function logout() {
-  firebaseAuth.signOut(auth).then(() => {
-    closeSettings();
-    location.reload();
-  });
-}
-
-function openSettings() {
-  document.getElementById("sidebar").classList.add("open");
-}
-
-function closeSettings() {
-  document.getElementById("sidebar").classList.remove("open");
-}
-        
-function renderAll() {
-  renderZeitstrahl();
-}
+    loadInitialBoard();
   </script>
-
 </body>
 </html>
